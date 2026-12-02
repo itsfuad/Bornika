@@ -20,5 +20,16 @@
 			<description>Bornika Bangla Phonetic Input Method</description>
 			<rank>99</rank>
 		</engine>
+		<engine>
+			<name>bornika-ansi</name>
+			<language>bn</language>
+			<license>MIT</license>
+			<author>Bornika Contributors</author>
+			<icon>bornika</icon>
+			<layout>us</layout>
+			<longname>Bengali (Bornika ANSI)</longname>
+			<description>Bornika phonetic typing with Bijoy 2000 output for legacy fonts</description>
+			<rank>1</rank>
+		</engine>
 	</engines>
 </component>

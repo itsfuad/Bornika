@@ -105,6 +105,14 @@ Once installed, register Bornika as an active Input Source in your desktop envir
 4. Select **Bengali** $\rightarrow$ **Bengali (Bornika)** and click **Add**.
 5. Switch to the Bornika input source from your top-bar menu or press **`Super + Space`**.
 
+### Legacy ANSI Output (Bijoy 2000)
+
+For an existing legacy document, add **Bengali (Bornika ANSI)** as a separate input source and select **SutonnyMJ** in the target app. The font is not bundled. Keep using **Bengali (Bornika)** for normal Unicode text.
+
+Both sources use the same phonetic keys, including bare kar and fola. Preedit is Unicode in both sources; only committed text is converted. For example, `ami` commits `Avwg` in ANSI mode, which SutonnyMJ displays as `আমি`. Literal colon (`` :` ``), bisorgo (`:`), and chandrabindu (`^`) stay distinct.
+
+IBus sends UTF-8 text containing legacy glyph slots, not a raw Windows-1252 byte stream. An unsupported conjunct may display with a visible hasant instead of a single ligature. Use Unicode for new documents unless the destination requires Bijoy 2000 text.
+
 ---
 
 > A tribute to <a href="https://github.com/itsfuad"><img src="https://images.weserv.nl/?url=github.com/mugli.png&w=60&h=60&fit=cover&mask=circle" width="30" alt="@mugli" /></a> Mehdi Hasan Khan - Creator of Avro Keyboard.
