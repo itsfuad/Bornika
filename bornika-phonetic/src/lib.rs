@@ -222,6 +222,7 @@ impl PhoneticEngine {
 
 struct TranslationTokens<'a> {
     remaining: &'a str,
+    at_word_start: bool,
     can_take_dependent_vowel: bool,
     can_form_conjunct: bool,
 }
@@ -230,6 +231,7 @@ impl<'a> TranslationTokens<'a> {
     fn new(input: &'a str) -> Self {
         Self {
             remaining: input,
+            at_word_start: true,
             can_take_dependent_vowel: false,
             can_form_conjunct: false,
         }
@@ -247,22 +249,43 @@ impl<'a> Iterator for TranslationTokens<'a> {
                 .iter()
                 .find(|rule| self.remaining.starts_with(rule.roman))
         {
+            let input_len = self.remaining.len();
+            let at_word_start = self.at_word_start;
+            self.at_word_start = matches!(rule.token_type, rules::TokenType::Punctuation(_));
             self.remaining = &self.remaining[rule.roman.len()..];
             let (text, can_form_conjunct, can_take_dependent_vowel) = match rule.token_type {
                 rules::TokenType::Vowel {
                     independent,
                     dependent,
-                } => (
-                    if self.can_take_dependent_vowel {
+                } => {
+                    let suffix = self.remaining.strip_prefix('`');
+                    if let Some(rest) = suffix {
+                        self.remaining = rest;
+                    }
+                    let text = if suffix.is_some() || self.can_take_dependent_vowel {
                         dependent
                     } else {
                         independent
-                    },
-                    false,
-                    false,
-                ),
+                    };
+                    (text, false, false)
+                }
                 rules::TokenType::Consonant(forms) => {
-                    if self.can_form_conjunct {
+                    // Inside a word, the backtick must remain a phonetic separator.
+                    let suffix = self.remaining.strip_prefix('`').filter(|rest| {
+                        at_word_start
+                            && matches!(
+                                forms.after_consonant,
+                                "্য" | "্র" | "্ব" | "্ম" | "্ল" | "্ন" | "্ণ"
+                            )
+                            && (rest.is_empty()
+                                || rest.starts_with(|c: char| {
+                                    c.is_whitespace() || c == '.' || is_commit_punctuation(c)
+                                }))
+                    });
+                    if let Some(rest) = suffix {
+                        self.remaining = rest;
+                    }
+                    if suffix.is_some() || self.can_form_conjunct {
                         (
                             forms.after_consonant,
                             forms.chain_after_consonant == utils::Chain::Allows,
@@ -279,16 +302,19 @@ impl<'a> Iterator for TranslationTokens<'a> {
                 rules::TokenType::Exact(text)
                 | rules::TokenType::Sign(text)
                 | rules::TokenType::Punctuation(text) => (text, false, false),
+                // Select the next consonant's conjunct form without emitting a base.
+                rules::TokenType::ForceConjunct => ("", true, false),
                 rules::TokenType::ForceSeparate => ("", false, false),
             };
             (
-                rule.roman.len(),
+                input_len - self.remaining.len(),
                 text,
                 can_form_conjunct,
                 can_take_dependent_vowel,
             )
         } else {
             let (text, remaining) = self.remaining.split_at(first.len_utf8());
+            self.at_word_start = first.is_whitespace() || first.is_ascii_punctuation();
             self.remaining = remaining;
             (first.len_utf8(), text, false, false)
         };
@@ -394,6 +420,9 @@ mod tests {
             ("k1a", "ক১আ", &[0, 1, 2, 3]),
             ("ক🙂kh", "ক🙂খ", &[0, 1, 2, 2, 3]),
             ("`", "", &[0, 0]),
+            ("rri`", "\u{09C3}", &[0, 0, 0, 0, 1]),
+            ("y`", "\u{09CD}য", &[0, 0, 2]),
+            ("``y", "\u{09CD}য", &[0, 0, 0, 2]),
             (
                 "vorrt`sonapUrrNo",
                 "ভর্ৎসনাপূর্ণ",
@@ -863,6 +892,9 @@ mod tests {
         assert_eq!(translate("kt"), "ক্ত");
         assert_eq!(translate("sp"), "স্প");
         assert_eq!(translate("pl"), "প্ল");
+        assert_eq!(translate("kkhetre"), "ক্ষেত্রে");
+        assert_eq!(translate("tri"), "ত্রি");
+        assert_eq!(translate("krai"), "ক্রাই");
     }
 
     #[test]
@@ -914,11 +946,14 @@ mod tests {
     }
 
     #[test]
-    fn test_z_contextual() {
-        assert_eq!(translate("oZaDmin"), "অযাড্মিন");
+    fn test_uppercase_z_forces_ja_phala() {
+        assert_eq!(translate("oZ"), "অ্য");
+        assert_eq!(translate("oZambulens"), "অ্যাম্বুলেন্স");
         assert_eq!(translate("kZ"), "ক্য");
         assert_eq!(translate("kZa"), "ক্যা");
-        assert_eq!(translate("oZa"), "অযা");
+        assert_eq!(translate("kz"), "ক্য");
+        assert_eq!(translate("oz"), "অয");
+        assert_eq!(translate("ozotha"), "অযথা");
     }
 
     #[test]
@@ -957,6 +992,90 @@ mod tests {
         assert_eq!(translate("swosti"), "স্বস্তি");
         assert_eq!(translate("swopno"), "স্বপ্ন");
         assert_eq!(translate("udweg"), "উদ্বেগ");
+    }
+
+    #[test]
+    fn test_bare_unicode_forms_commit_without_a_base() {
+        for (input, expected) in [
+            ("a`", "\u{09BE}"),
+            ("A`", "\u{09BE}"),
+            ("i`", "\u{09BF}"),
+            ("I`", "\u{09C0}"),
+            ("ee`", "\u{09C0}"),
+            ("u`", "\u{09C1}"),
+            ("oo`", "\u{09C1}"),
+            ("U`", "\u{09C2}"),
+            ("rri`", "\u{09C3}"),
+            ("e`", "\u{09C7}"),
+            ("E`", "\u{09C7}"),
+            ("OI`", "\u{09C8}"),
+            ("O`", "\u{09CB}"),
+            ("OU`", "\u{09CC}"),
+            ("Z", "\u{09CD}য"),
+            ("y`", "\u{09CD}য"),
+            ("z`", "\u{09CD}য"),
+            ("r`", "\u{09CD}র"),
+            ("b`", "\u{09CD}ব"),
+            ("w`", "\u{09CD}ব"),
+            ("m`", "\u{09CD}ম"),
+            ("l`", "\u{09CD}ল"),
+            ("n`", "\u{09CD}ন"),
+            ("N`", "\u{09CD}ণ"),
+            ("``y", "\u{09CD}য"),
+            ("``z", "\u{09CD}য"),
+            ("``r", "\u{09CD}র"),
+            ("``b", "\u{09CD}ব"),
+            ("``w", "\u{09CD}ব"),
+            ("``m", "\u{09CD}ম"),
+            ("``l", "\u{09CD}ল"),
+            ("``n", "\u{09CD}ন"),
+            ("``N", "\u{09CD}ণ"),
+            ("r,,", "র\u{09CD}"),
+            (",,", "\u{09CD}"),
+            ("^", "\u{0981}"),
+            ("ng", "\u{0982}"),
+            (":", "\u{0983}"),
+            (":`", ":"),
+        ] {
+            let mut engine = PhoneticEngine::default();
+            let mut action = KeyAction::Bypass;
+            for c in input.chars() {
+                action = engine.process_key_event(unmodified_press(VirtualKey::Char(c)));
+            }
+            assert_eq!(
+                action,
+                preedit(expected, expected.chars().count() as u32, true),
+                "{input:?}"
+            );
+            assert_eq!(
+                engine.process_key_event(unmodified_press(VirtualKey::Tab)),
+                commit(expected, false),
+                "{input:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_bare_forms_preserve_normal_context_rules() {
+        for (input, expected) in [
+            ("i", "ই"),
+            ("ki", "কি"),
+            ("k`i", "কই"),
+            ("ki`", "কি"),
+            ("``i", "ই"),
+            ("i`a", "\u{09BF}আ"),
+            ("o`", ""),
+            ("am`ra", "আমরা"),
+            ("r`a", "রআ"),
+            ("amar`", "আমার"),
+            ("am`r`", "আমর"),
+            ("a^m`", "আঁম"),
+            ("k.y`.", "ক।\u{09CD}য।"),
+            ("m` r`!", "\u{09CD}ম \u{09CD}র!"),
+            ("``ya", "\u{09CD}যা"),
+        ] {
+            assert_eq!(translate(input), expected, "{input:?}");
+        }
     }
 
     #[test]

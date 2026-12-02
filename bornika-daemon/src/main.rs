@@ -1,9 +1,10 @@
-use crate::dbus_interface::{IBusEngine, IBusFactory};
+use crate::dbus_interface::{IBusEngine, IBusFactory, OutputEncoding, FACTORY_PATH};
 use std::env;
 use std::fs;
 use std::path::PathBuf;
 use zbus::ConnectionBuilder;
 
+mod bijoy;
 mod dbus_interface;
 
 /// Resolves the running IBus D-Bus socket path.
@@ -55,8 +56,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // 2. Build D-Bus connection and register services on IBus session
     let _connection = ConnectionBuilder::address(ibus_addr.as_str())?
         .name("org.freedesktop.IBus.Bornika")? // Register well-known service name
-        .serve_at("/org/freedesktop/IBus/Factory", IBusFactory)? // Register Factory endpoint
-        .serve_at("/org/freedesktop/IBus/Engine/bornika", IBusEngine::new())? // Register active Engine endpoint
+        .serve_at(FACTORY_PATH, IBusFactory)?
+        .serve_at(
+            OutputEncoding::Unicode.engine_path(),
+            IBusEngine::new(OutputEncoding::Unicode),
+        )?
+        .serve_at(
+            OutputEncoding::Bijoy2000.engine_path(),
+            IBusEngine::new(OutputEncoding::Bijoy2000),
+        )?
         .build()
         .await?;
 

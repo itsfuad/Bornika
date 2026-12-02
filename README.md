@@ -54,7 +54,17 @@ Bornika follows the standard Avro phonetic transliteration guidelines:
 | `R` | ড় | `Rh` | ঢ় | `y` / `Y` | য় / য-ফলা |
 | `Ng` / `NG` | ঙ / ঞ | `ng` | ং | `:` | ঃ |
 | `^` | ঁ | `x` / `kx` | ক্স / ক্ষ | `J` | জ় |
-| `t`` ` | ৎ | `$` | ৳ | | |
+| `t`` ` | ৎ | `$` | ৳ | `Z` | য-ফলা |
+
+### Bare Unicode Forms
+
+Press **Tab** to commit a bare form without adding a space.
+
+* **Kar:** type **one backtick after the vowel**, as in Avro. For example, `i` types `ই`, `ki` types `কি`, and `` i` `` types only ই-কার (`U+09BF`). This works with `a`, `i`, `I`, `u`, `U`, `rri`, `e`, `OI`, `O`, `OU`, and their aliases. Lowercase `o` has no kar.
+* **Fola:** type the fola key on its own, then **one backtick**: `` y` `` or `` z` `` for য-ফলা, `` r` `` for র-ফলা, `` b` `` or `` w` `` for ব-ফলা, `` m` `` for ম-ফলা, `` l` `` for ল-ফলা, `` n` `` for ন-ফলা, or `` N` `` for ণ-ফলা. Inside a word, the backtick still separates matches: `` am`ra `` types `আমরা`. To force a fola inside a word, put **two backticks before** its key instead. Uppercase `Z` always gives য-ফলা, even after a vowel: `oZambulens` types `অ্যাম্বুলেন্স`. For the reph sequence `র্`, type `r,,`.
+* **Signs:** no prefix is needed for `^` (chandrabindu), `ng` (anusvara), `,,` (hasant), or `:` (bisorgo). Type `` :` `` for a literal colon.
+
+Bornika commits the raw Unicode characters. The app and font may show a dotted circle, join the mark to preceding text, or display hasant and the consonant separately instead of a fola glyph. A single backtick after a consonant can still separate it from the next vowel: `` k`i `` types `কই`.
 
 ---
 
@@ -71,7 +81,7 @@ curl -fsSL https://raw.githubusercontent.com/itsfuad/Bornika/main/install.sh | s
 ```
 
 This script automatically:
-1. Downloads the latest pre-built `bornika-daemon` binary from GitHub Releases.
+1. Downloads the pre-built `bornika-daemon` and its matching IBus component template from GitHub Releases.
 2. Deploys the background binary to `~/.local/bin/bornika-daemon`.
 3. Registers the Bornika engine template at `/usr/share/ibus/component/bornika.xml` (requires one-time `sudo` authentication to copy to the system directory).
 4. Restarts the active IBus daemon session to load the engine.
@@ -94,6 +104,14 @@ Once installed, register Bornika as an active Input Source in your desktop envir
 3. Click the **`+` (Add)** button.
 4. Select **Bengali** $\rightarrow$ **Bengali (Bornika)** and click **Add**.
 5. Switch to the Bornika input source from your top-bar menu or press **`Super + Space`**.
+
+### Legacy ANSI Output (Bijoy 2000)
+
+For an existing legacy document, add **Bengali (Bornika ANSI)** as a separate input source and select **SutonnyMJ** in the target app. The font is not bundled. Keep using **Bengali (Bornika)** for normal Unicode text.
+
+Both sources use the same phonetic keys, including bare kar and fola. Preedit is Unicode in both sources; only committed text is converted. For example, `ami` commits `Avwg` in ANSI mode, which SutonnyMJ displays as `আমি`. Literal colon (`` :` ``), bisorgo (`:`), and chandrabindu (`^`) stay distinct.
+
+IBus sends UTF-8 text containing legacy glyph slots, not a raw Windows-1252 byte stream. An unsupported conjunct may display with a visible hasant instead of a single ligature. Use Unicode for new documents unless the destination requires Bijoy 2000 text.
 
 ---
 

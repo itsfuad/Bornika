@@ -58,6 +58,23 @@ pub fn create_ibus_text(text: &str, underline: bool) -> Value<'static> {
 
 // ----------------- IBusFactory -----------------
 
+pub(crate) const FACTORY_PATH: &str = "/org/freedesktop/IBus/Factory";
+
+#[derive(Clone, Copy)]
+pub(crate) enum OutputEncoding {
+    Unicode,
+    Bijoy2000,
+}
+
+impl OutputEncoding {
+    pub(crate) const fn engine_path(self) -> &'static str {
+        match self {
+            Self::Unicode => "/org/freedesktop/IBus/Engine/bornika",
+            Self::Bijoy2000 => "/org/freedesktop/IBus/Engine/bornika_ansi",
+        }
+    }
+}
+
 pub struct IBusFactory;
 
 #[dbus_interface(name = "org.freedesktop.IBus.Factory")]
@@ -68,7 +85,16 @@ impl IBusFactory {
             "IBusFactory: CreateEngine called for engine: {}",
             name
         ));
-        Ok(ObjectPath::from_static_str("/org/freedesktop/IBus/Engine/bornika").unwrap())
+        let encoding = match name.as_str() {
+            "bornika" => OutputEncoding::Unicode,
+            "bornika-ansi" => OutputEncoding::Bijoy2000,
+            _ => {
+                return Err(zbus::fdo::Error::InvalidArgs(format!(
+                    "Unknown engine: {name}"
+                )))
+            }
+        };
+        Ok(ObjectPath::from_static_str(encoding.engine_path()).unwrap())
     }
 }
 
@@ -107,12 +133,14 @@ fn decode_key_event(keyval: u32, state: u32) -> KeyEvent {
 
 pub struct IBusEngine {
     engine: Mutex<PhoneticEngine>,
+    encoding: OutputEncoding,
 }
 
 impl IBusEngine {
-    pub fn new() -> Self {
+    pub(crate) fn new(encoding: OutputEncoding) -> Self {
         Self {
             engine: Mutex::new(PhoneticEngine::default()),
+            encoding,
         }
     }
 }
@@ -202,6 +230,11 @@ impl IBusEngine {
             bornika_phonetic::KeyAction::Commit { text, bypass_key } => {
                 let empty_text = create_ibus_text("", false);
                 let _ = Self::update_preedit_text(&ctxt, empty_text, 0, false, 0).await;
+                // Preedit stays Unicode so reordering legacy glyphs cannot move its caret.
+                let text = match self.encoding {
+                    OutputEncoding::Unicode => text,
+                    OutputEncoding::Bijoy2000 => crate::bijoy::encode(&text),
+                };
                 let val_text = create_ibus_text(&text, false);
                 let _ = Self::commit_text(&ctxt, val_text).await;
                 !bypass_key
@@ -294,6 +327,15 @@ mod tests {
 
     #[tokio::test]
     async fn test_engine_emits_preedit_commit_and_cancel_signals() {
+        for (name, encoding) in [
+            ("bornika", OutputEncoding::Unicode),
+            ("bornika-ansi", OutputEncoding::Bijoy2000),
+        ] {
+            assert_engine_signals(name, encoding).await;
+        }
+    }
+
+    async fn assert_engine_signals(name: &str, encoding: OutputEncoding) {
         use std::time::Duration;
         use tokio::net::UnixStream;
         use zbus::export::futures_util::TryStreamExt;
@@ -301,18 +343,40 @@ mod tests {
         use zbus::{ConnectionBuilder, Guid, MatchRule, MessageStream, MessageType};
 
         tokio::time::timeout(Duration::from_secs(5), async {
-            let path = "/org/freedesktop/IBus/Engine/bornika";
             let interface = "org.freedesktop.IBus.Engine";
             let guid = Guid::generate();
             let (server_socket, client_socket) = UnixStream::pair().unwrap();
             let server = ConnectionBuilder::unix_stream(server_socket)
                 .server(&guid)
                 .p2p()
-                .serve_at(path, IBusEngine::new())
+                .serve_at(FACTORY_PATH, IBusFactory)
+                .unwrap()
+                .serve_at(
+                    OutputEncoding::Unicode.engine_path(),
+                    IBusEngine::new(OutputEncoding::Unicode),
+                )
+                .unwrap()
+                .serve_at(
+                    OutputEncoding::Bijoy2000.engine_path(),
+                    IBusEngine::new(OutputEncoding::Bijoy2000),
+                )
                 .unwrap()
                 .build();
             let client = ConnectionBuilder::unix_stream(client_socket).p2p().build();
             let (server, client) = tokio::try_join!(server, client).unwrap();
+            let reply = client
+                .call_method(
+                    None::<&str>,
+                    FACTORY_PATH,
+                    Some("org.freedesktop.IBus.Factory"),
+                    "CreateEngine",
+                    &(name,),
+                )
+                .await
+                .unwrap();
+            let path = reply.body::<ObjectPath<'_>>().unwrap();
+            assert_eq!(path.as_str(), encoding.engine_path());
+            let path = path.as_str();
             let rule = MatchRule::builder()
                 .msg_type(MessageType::Signal)
                 .interface(interface)
@@ -326,7 +390,10 @@ mod tests {
 
             enum ExpectedSignal {
                 Preedit(&'static str, u32, bool),
-                Commit(&'static str),
+                Commit {
+                    unicode: &'static str,
+                    bijoy: &'static str,
+                },
             }
 
             let cases: &[(u32, u32, bool, &[ExpectedSignal])] = &[
@@ -351,10 +418,61 @@ mod tests {
                     true,
                     &[
                         ExpectedSignal::Preedit("", 0, false),
-                        ExpectedSignal::Commit("খ"),
+                        ExpectedSignal::Commit {
+                            unicode: "খ",
+                            bijoy: "L",
+                        },
                     ],
                 ),
                 (0xFF09, 1 << 30, false, &[]),
+                (
+                    b'i' as u32,
+                    0,
+                    true,
+                    &[ExpectedSignal::Preedit("ই", 1, true)],
+                ),
+                (
+                    b'`' as u32,
+                    0,
+                    true,
+                    &[ExpectedSignal::Preedit("\u{09BF}", 1, true)],
+                ),
+                (
+                    0xFF09,
+                    0,
+                    true,
+                    &[
+                        ExpectedSignal::Preedit("", 0, false),
+                        ExpectedSignal::Commit {
+                            unicode: "\u{09BF}",
+                            bijoy: "w",
+                        },
+                    ],
+                ),
+                (
+                    b'y' as u32,
+                    0,
+                    true,
+                    &[ExpectedSignal::Preedit("য়", 1, true)],
+                ),
+                (
+                    b'`' as u32,
+                    0,
+                    true,
+                    &[ExpectedSignal::Preedit("\u{09CD}য", 2, true)],
+                ),
+                (
+                    0xFF09,
+                    0,
+                    true,
+                    &[
+                        ExpectedSignal::Preedit("", 0, false),
+                        ExpectedSignal::Commit {
+                            unicode: "\u{09CD}য",
+                            bijoy: "¨",
+                        },
+                    ],
+                ),
                 (
                     b'a' as u32,
                     0,
@@ -416,9 +534,13 @@ mod tests {
                 for signal in expected {
                     let message = signals.try_next().await.unwrap().unwrap();
                     match signal {
-                        ExpectedSignal::Commit(text) => {
+                        ExpectedSignal::Commit { unicode, bijoy } => {
                             assert_eq!(message.member().unwrap().as_str(), "CommitText");
                             let value = message.body::<OwnedValue>().unwrap();
+                            let text = match encoding {
+                                OutputEncoding::Unicode => unicode,
+                                OutputEncoding::Bijoy2000 => bijoy,
+                            };
                             assert_ibus_text(&value, text, false);
                         }
                         ExpectedSignal::Preedit(text, cursor, visible) => {

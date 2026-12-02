@@ -32,12 +32,13 @@ jobs:
 
       - name: Build Bornika Daemon
         run: |
-          cargo build --release
+          cargo build --release --locked
 
-      - name: Package Binary
+      - name: Package Release
         run: |
-          cd target/release
-          tar -czf bornika-daemon.tar.gz bornika-daemon
+          cp component/bornika.xml.template LICENSE-poriborton.txt target/release/
+          tar -czf target/release/bornika-daemon.tar.gz -C target/release \
+            bornika-daemon bornika.xml.template LICENSE-poriborton.txt
 
       - name: Create Release
         uses: softprops/action-gh-release@v2

@@ -45,12 +45,18 @@ const RULE_SPECS: &[RuleSpec] = &[
     // Special rules
     (trigger!("x"), consonant!("ক্স")),
     // --- Contextual Special Consonants ---
-
-    // z / Z: Natively 'য', Ja-phala '্য' if after consonant.
     (
-        trigger!("z", "Z"),
+        trigger!("z"),
         consonant!(
             after_vowel: "য" => Chain::Allows, Vowel::Allows,
+            after_consonant: "্য" => Chain::Breaks, Vowel::Allows
+        ),
+    ),
+    // Avro's uppercase Z can attach য-ফলা even to an independent vowel.
+    (
+        trigger!("Z"),
+        consonant!(
+            after_vowel: "্য" => Chain::Breaks, Vowel::Allows,
             after_consonant: "্য" => Chain::Breaks, Vowel::Allows
         ),
     ),
@@ -119,7 +125,8 @@ const RULE_SPECS: &[RuleSpec] = &[
     (trigger!("."), punctuation("।")),
     (trigger!(".."), punctuation(".")),
     (trigger!(":`"), punctuation(":")),
-    // Special Trigger
+    // Explicit context controls
+    (trigger!("``"), TokenType::ForceConjunct),
     (trigger!("`"), TokenType::ForceSeparate),
 ];
 
@@ -151,7 +158,6 @@ mod tests {
         assert_eq!(token_type_for("v"), token_type_for("V"));
         assert_eq!(token_type_for("y"), token_type_for("Y"));
         assert_eq!(token_type_for("w"), token_type_for("W"));
-        assert_eq!(token_type_for("z"), token_type_for("Z"));
         assert_eq!(token_type_for("we"), token_type_for("WE"));
     }
 

@@ -28,6 +28,7 @@ pub enum TokenType {
     },
     Consonant(ConsonantForms),
     Sign(&'static str),
+    ForceConjunct,
     ForceSeparate,
     Punctuation(&'static str),
     Exact(&'static str),
