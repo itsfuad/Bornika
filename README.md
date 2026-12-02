@@ -81,7 +81,7 @@ curl -fsSL https://raw.githubusercontent.com/itsfuad/Bornika/main/install.sh | s
 ```
 
 This script automatically:
-1. Downloads the latest pre-built `bornika-daemon` binary from GitHub Releases.
+1. Downloads the pre-built `bornika-daemon` and its matching IBus component template from GitHub Releases.
 2. Deploys the background binary to `~/.local/bin/bornika-daemon`.
 3. Registers the Bornika engine template at `/usr/share/ibus/component/bornika.xml` (requires one-time `sudo` authentication to copy to the system directory).
 4. Restarts the active IBus daemon session to load the engine.

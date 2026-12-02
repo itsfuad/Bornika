@@ -316,27 +316,7 @@ fn write_basic(c: char, output: &mut String) {
 
 // Conjunct data adapted from Poriborton 0.2.3, src/bijoy2000.rs:
 // https://github.com/OpenBangla/poriborton/blob/cf927103af12cb406db51e79ad5d03afce72d43f/src/bijoy2000.rs
-//
-// MIT License
-// Copyright (c) 2021 OpenBangla
-//
-// Permission is hereby granted, free of charge, to any person obtaining a copy
-// of this software and associated documentation files (the "Software"), to deal
-// in the Software without restriction, including without limitation the rights
-// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-// copies of the Software, and to permit persons to whom the Software is
-// furnished to do so, subject to the following conditions:
-//
-// The above copyright notice and this permission notice shall be included in all
-// copies or substantial portions of the Software.
-//
-// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-// SOFTWARE.
+// Copyright (c) 2021 OpenBangla. See LICENSE-poriborton.txt for the MIT notice.
 fn conjunct(cluster: &str) -> Option<&'static str> {
     Some(match cluster {
         "স্প্র" => "¯cÖ",

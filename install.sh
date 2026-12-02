@@ -5,14 +5,21 @@ echo "============================================="
 echo "  Installing Bornika (Pre-built Release)     "
 echo "============================================="
 
-# 1. Download the latest pre-built binary
-echo "--> Downloading latest pre-built binary..."
-mkdir -p /tmp/bornika-install
-curl -fsSL -o /tmp/bornika-install/bornika-daemon.tar.gz "https://github.com/itsfuad/Bornika/releases/latest/download/bornika-daemon.tar.gz"
+install_dir=$(mktemp -d)
+trap 'rm -rf "$install_dir"' EXIT
 
-# 2. Extract binary
-echo "--> Extracting binary..."
-tar -xzf /tmp/bornika-install/bornika-daemon.tar.gz -C /tmp/bornika-install
+# 1. Download the latest release
+echo "--> Downloading latest release..."
+curl -fsSL -o "$install_dir/bornika-daemon.tar.gz" "https://github.com/itsfuad/Bornika/releases/latest/download/bornika-daemon.tar.gz"
+
+# 2. Extract the binary and prepare its matching IBus component
+echo "--> Extracting release..."
+tar -xzf "$install_dir/bornika-daemon.tar.gz" -C "$install_dir"
+if [ ! -f "$install_dir/bornika.xml.template" ]; then
+    # Releases before v0.0.8 ship only the Unicode daemon, with no template in the archive.
+    curl -fsSL -o "$install_dir/bornika.xml.template" "https://raw.githubusercontent.com/itsfuad/Bornika/v0.0.7/component/bornika.xml.template"
+fi
+sed "s|__HOME__|${HOME}|g" "$install_dir/bornika.xml.template" > "$install_dir/bornika.xml"
 
 # 3. Deploy binary to ~/.local/bin
 echo "--> Creating local bin directory..."
@@ -20,24 +27,15 @@ mkdir -p "$HOME/.local/bin"
 
 echo "--> Copying binary..."
 killall bornika-daemon >/dev/null 2>&1 || pkill -f bornika-daemon >/dev/null 2>&1 || true
-cp /tmp/bornika-install/bornika-daemon "$HOME/.local/bin/bornika-daemon"
+cp "$install_dir/bornika-daemon" "$HOME/.local/bin/bornika-daemon"
 chmod +x "$HOME/.local/bin/bornika-daemon"
 
-# 4. Download and deploy IBus component XML
-echo "--> Downloading IBus component XML template..."
-curl -fsSL -o /tmp/bornika-install/bornika.xml.template "https://raw.githubusercontent.com/itsfuad/Bornika/main/component/bornika.xml.template"
-
-echo "--> Generating bornika.xml with home directory: $HOME"
-sed "s|__HOME__|${HOME}|g" /tmp/bornika-install/bornika.xml.template > /tmp/bornika-install/bornika.xml
-
+# 4. Deploy the IBus component XML
 echo "--> Installing component XML to /usr/share/ibus/component/bornika.xml (requires sudo)..."
-sudo cp /tmp/bornika-install/bornika.xml /usr/share/ibus/component/bornika.xml
+sudo cp "$install_dir/bornika.xml" /usr/share/ibus/component/bornika.xml
 sudo chmod 644 /usr/share/ibus/component/bornika.xml
 
-# 5. Clean up
-rm -rf /tmp/bornika-install
-
-# 6. Restart IBus daemon to apply changes
+# 5. Restart IBus daemon to apply changes
 echo "--> Restarting IBus daemon..."
 if command -v ibus >/dev/null 2>&1; then
     ibus restart
