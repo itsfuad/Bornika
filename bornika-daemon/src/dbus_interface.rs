@@ -356,6 +356,48 @@ mod tests {
                 ),
                 (0xFF09, 1 << 30, false, &[]),
                 (
+                    b'i' as u32,
+                    0,
+                    true,
+                    &[ExpectedSignal::Preedit("ই", 1, true)],
+                ),
+                (
+                    b'`' as u32,
+                    0,
+                    true,
+                    &[ExpectedSignal::Preedit("\u{09BF}", 1, true)],
+                ),
+                (
+                    0xFF09,
+                    0,
+                    true,
+                    &[
+                        ExpectedSignal::Preedit("", 0, false),
+                        ExpectedSignal::Commit("\u{09BF}"),
+                    ],
+                ),
+                (
+                    b'y' as u32,
+                    0,
+                    true,
+                    &[ExpectedSignal::Preedit("য়", 1, true)],
+                ),
+                (
+                    b'`' as u32,
+                    0,
+                    true,
+                    &[ExpectedSignal::Preedit("\u{09CD}য", 2, true)],
+                ),
+                (
+                    0xFF09,
+                    0,
+                    true,
+                    &[
+                        ExpectedSignal::Preedit("", 0, false),
+                        ExpectedSignal::Commit("\u{09CD}য"),
+                    ],
+                ),
+                (
                     b'a' as u32,
                     0,
                     true,

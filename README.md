@@ -54,7 +54,17 @@ Bornika follows the standard Avro phonetic transliteration guidelines:
 | `R` | ড় | `Rh` | ঢ় | `y` / `Y` | য় / য-ফলা |
 | `Ng` / `NG` | ঙ / ঞ | `ng` | ং | `:` | ঃ |
 | `^` | ঁ | `x` / `kx` | ক্স / ক্ষ | `J` | জ় |
-| `t`` ` | ৎ | `$` | ৳ | | |
+| `t`` ` | ৎ | `$` | ৳ | `Z` | য-ফলা |
+
+### Bare Unicode Forms
+
+Press **Tab** to commit a bare form without adding a space.
+
+* **Kar:** type **one backtick after the vowel**, as in Avro. For example, `i` types `ই`, `ki` types `কি`, and `` i` `` types only ই-কার (`U+09BF`). This works with `a`, `i`, `I`, `u`, `U`, `rri`, `e`, `OI`, `O`, `OU`, and their aliases. Lowercase `o` has no kar.
+* **Fola:** type the fola key on its own, then **one backtick**: `` y` `` or `` z` `` for য-ফলা, `` r` `` for র-ফলা, `` b` `` or `` w` `` for ব-ফলা, `` m` `` for ম-ফলা, `` l` `` for ল-ফলা, `` n` `` for ন-ফলা, or `` N` `` for ণ-ফলা. Inside a word, the backtick still separates matches: `` am`ra `` types `আমরা`. To force a fola inside a word, put **two backticks before** its key instead. Uppercase `Z` always gives য-ফলা, even after a vowel: `oZambulens` types `অ্যাম্বুলেন্স`. For the reph sequence `র্`, type `r,,`.
+* **Signs:** no prefix is needed for `^` (chandrabindu), `ng` (anusvara), `,,` (hasant), or `:` (bisorgo). Type `` :` `` for a literal colon.
+
+Bornika commits the raw Unicode characters. The app and font may show a dotted circle, join the mark to preceding text, or display hasant and the consonant separately instead of a fola glyph. A single backtick after a consonant can still separate it from the next vowel: `` k`i `` types `কই`.
 
 ---
 
