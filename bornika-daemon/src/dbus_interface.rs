@@ -198,17 +198,9 @@ impl IBusEngine {
         keycode: u32,
         state: u32,
     ) -> bool {
-        let bangla_mode = {
-            let engine = self.engine.lock().unwrap();
-            engine.bangla_mode
-        };
-
+        // Keep the IBus argument without using it. Never log raw key events.
+        let _ = keycode;
         let event = decode_key_event(keyval, state);
-
-        log_info(&format!(
-            "Engine: ProcessKeyEvent (keyval: 0x{:X}, keycode: {}, state: 0x{:X}, is_release: {}, bangla_mode: {})",
-            keyval, keycode, state, event.is_release, bangla_mode
-        ));
 
         let action = {
             let mut engine = self.engine.lock().unwrap();
